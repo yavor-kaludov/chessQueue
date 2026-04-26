@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Queue System</title>
+
+<style>
+:root {
+  --bg: #0f172a;
+  --card: #111827;
+  --border: #1f2937;
+  --text: #e5e7eb;
+  --accent: #22c55e;
+  --danger: #ef4444;
+  --muted: #6b7280;
+}
+
+/* BASE */
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: Inter, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* SECTIONS */
+.first-section,
+.second-section {
+  display: flex;
+  gap: 24px;
+}
+
+.first-section {
+  flex: 0 0 auto;
+}
+
+.second-section {
+  flex: 1;
+  min-height: 0;
+}
+
+.first-section > .card,
+.second-section > .card {
+  flex: 1;
+  min-height: 0;
+}
+
+/* APP */
+.app {
+  height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* OPERATOR VIEW */
+#operatorView {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.operator-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+  min-height: 0;
+}
+
+.operator-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+}
+
+/* DISPLAY GRID (UNCHANGED) */
+.display-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 24px;
+}
+
+/* CARD */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* SCROLL AREAS (FIXED SPACING) */
+#queueList,
+#participantList {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  padding: 8px 12px;
+  padding-right: 16px;
+
+  box-sizing: border-box;
+}
+
+/* SEARCH INPUT SPACING */
+#searchInput {
+  margin: 10px 0;
+}
+
+/* UI */
+h2 { margin: 0; font-size: 18px; }
+
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+input, textarea {
+  background: #020617;
+  border: 1px solid var(--border);
+  color: white;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+button {
+  background: #1f2937;
+  border: 1px solid var(--border);
+  color: white;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover { background: #374151; }
+.btn-accent { background: var(--accent); color: black; }
+.btn-danger { background: var(--danger); }
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.actions { display: flex; gap: 6px; }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.priority-dot { background: var(--accent); }
+.normal-dot { background: var(--muted); }
+
+.inline-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.inline-row input[type="text"] { flex: 1; }
+
+.inline-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.toggle {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+}
+
+/* MULTI COLUMN */
+.multi-col {
+  column-count: 2;
+  column-gap: 20px;
+}
+.multi-col .list-item { break-inside: avoid; }
+
+/* DRAG HANDLE */
+.drag-handle {
+  cursor: grab;
+  margin-right: 8px;
+}
+
+/* SCROLLBAR (OPTIONAL DARK STYLE) */
+#queueList::-webkit-scrollbar,
+#participantList::-webkit-scrollbar {
+  width: 8px;
+}
+
+#queueList::-webkit-scrollbar-thumb,
+#participantList::-webkit-scrollbar-thumb {
+  background: #374151;
+  border-radius: 4px;
+}
+
+/* MODAL */
+#confirmModal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: rgba(0,0,0,0.6);
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-box {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<button class="toggle" onclick="toggleMode()">Switch Mode</button>
+
+<div id="operatorView">
+  <div class="operator-grid">
+
+    <div>
+
+      <div class="first-section">
+        <div class="card">
+          <h2>Import CSV</h2>
+          <textarea id="csvInput"></textarea>
+          <button onclick="importCSV()">Import</button>
+        </div>
+
+        <div class="card">
+          <h2>Add Player</h2>
+          <div class="inline-row">
+            <input id="nameInput" type="text" placeholder="Name">
+            <label>
+              <input type="checkbox" id="priorityInput"> Priority
+            </label>
+            <button class="btn-accent" onclick="addPlayer()">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="second-section">
+        <div class="card">
+          <div class="header-row">
+            <h2>Queue</h2>
+            <button class="btn-accent" onclick="seatNext()">Seat Next</button>
+          </div>
+          <div id="queueList"></div>
+        </div>
+
+        <div class="card">
+          <h2>Participants</h2>
+          <input id="searchInput" placeholder="Search..." oninput="renderParticipants()">
+          <div id="participantList"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- DISPLAY VIEW (UNCHANGED) -->
+<div id="displayView" style="display:none;">
+  <div class="display-grid">
+
+    <div class="card">
+      <h2>Queue</h2>
+      <div id="displayQueue" class="multi-col"></div>
+    </div>
+
+    <div class="card">
+      <h2>Priority Leaderboard</h2>
+      <div id="priorityLeaderboard" class="multi-col"></div>
+    </div>
+
+    <div class="card">
+      <h2>Standard Leaderboard</h2>
+      <div id="normalLeaderboard" class="multi-col"></div>
+    </div>
+
+  </div>
+</div>
+
+<div id="confirmModal">
+  <div class="modal-box">
+    <div id="modalText" style="margin-bottom:15px;"></div>
+    <button onclick="confirmAction()" class="btn-accent">Confirm</button>
+    <button onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+/* YOUR SCRIPT UNCHANGED */
+let players = [];
+let queue = [];
+let idCounter = 1;
+let isDisplay = false;
+let pendingAction = null;
+let draggedId = null;
+
+function addPlayer() {
+  const name = nameInput.value.trim();
+  const priority = priorityInput.checked;
+  if (!name) return;
+
+  const p = { id:idCounter++, name, priority, wins:0, draws:0, losses:0 };
+  players.push(p);
+  queue.push(p);
+
+  sortQueue();
+  render();
+
+  nameInput.value="";
+  priorityInput.checked=false;
+}
+
+function importCSV() {
+  const lines = csvInput.value.trim().split("\n");
+  if (lines[0]?.toLowerCase().includes("name")) lines.shift();
+
+  lines.forEach(line=>{
+    const [name, raw] = line.split(",");
+    if (!name) return;
+
+    const priority = ["1","true","yes"].includes((raw||"").trim().toLowerCase());
+    const p = { id:idCounter++, name:name.trim(), priority, wins:0, draws:0, losses:0 };
+
+    players.push(p);
+    queue.push(p);
+  });
+
+  sortQueue();
+  render();
+}
+
+function dragStart(e, id){ draggedId = id; }
+function dragOver(e){ e.preventDefault(); }
+function dropItem(e, targetId){
+  e.preventDefault();
+  if(draggedId === targetId) return;
+
+  const from = queue.findIndex(p => p.id === draggedId);
+  const to = queue.findIndex(p => p.id === targetId);
+
+  const [moved] = queue.splice(from, 1);
+  queue.splice(to, 0, moved);
+
+  render();
+}
+
+function sortQueue(){ queue.sort((a,b)=>b.priority-a.priority); }
+function seatNext(){ queue.shift(); render(); }
+function removeFromQueue(id){ queue = queue.filter(p=>p.id!==id); render(); }
+
+function addToQueue(id){
+  const p = players.find(x=>x.id===id);
+  if(!queue.includes(p)){
+    queue.push(p);
+    sortQueue();
+    render();
+  }
+}
+
+function openModal(id, type){
+  const p = players.find(x => x.id === id);
+  pendingAction = { id, type };
+  modalText.innerText = `Confirm ${type.toUpperCase()} for ${p.name}?`;
+  confirmModal.style.display = "flex";
+}
+
+function confirmAction(){
+  if (!pendingAction) return;
+  const p = players.find(x => x.id === pendingAction.id);
+
+  if (pendingAction.type === "win") p.wins++;
+  if (pendingAction.type === "draw") p.draws++;
+  if (pendingAction.type === "loss") p.losses++;
+
+  closeModal();
+  render();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!pendingAction) return;
+  if (e.key === "Enter") confirmAction();
+  if (e.key === "Escape") closeModal();
+});
+
+function closeModal(){
+  confirmModal.style.display="none";
+  pendingAction=null;
+}
+
+function render(){
+  renderQueue();
+  renderParticipants();
+
+  if(isDisplay){
+    renderDisplayQueue();
+    renderLeaderboards();
+  }
+}
+
+function renderQueue(){
+  queueList.innerHTML="";
+  queue.forEach(p=>{
+    queueList.innerHTML += `
+      <div class="list-item"
+        draggable="true"
+        ondragstart="dragStart(event, ${p.id})"
+        ondragover="dragOver(event)"
+        ondrop="dropItem(event, ${p.id})">
+
+        <span style="display:flex; align-items:center;">
+          <span class="drag-handle">⋮⋮</span>
+          ${p.name}
+          <span class="dot ${p.priority ? 'priority-dot' : 'normal-dot'}"></span>
+        </span>
+
+        <button class="btn-danger" onclick="removeFromQueue(${p.id})">x</button>
+      </div>`;
+  });
+}
+
+function renderParticipants(){
+  const term = searchInput.value.toLowerCase();
+  participantList.innerHTML="";
+
+  players.filter(p=>p.name.toLowerCase().includes(term))
+  .forEach(p=>{
+    participantList.innerHTML += `
+      <div class="list-item">
+        <span>${p.name} <span class="dot ${p.priority ? 'priority-dot' : 'normal-dot'}"></span>
+        (W:${p.wins} D:${p.draws} L:${p.losses})</span>
+        <div class="actions">
+          <button onclick="addToQueue(${p.id})">+Q</button>
+          <button onclick="openModal(${p.id}, 'win')">W</button>
+          <button onclick="openModal(${p.id}, 'draw')">D</button>
+          <button onclick="openModal(${p.id}, 'loss')">L</button>
+        </div>
+      </div>`;
+  });
+}
+
+function renderDisplayQueue(){
+  displayQueue.innerHTML="";
+  queue.forEach((p,i)=>{
+    displayQueue.innerHTML += `<div class="list-item">#${i+1} ${p.name}</div>`;
+  });
+}
+
+function renderLeaderboards(){
+  const sortFn = (a,b)=>{
+    if(b.wins !== a.wins) return b.wins - a.wins;
+    if(b.draws !== a.draws) return b.draws - a.draws;
+    return a.losses - b.losses;
+  };
+
+  const priority = players.filter(p=>p.priority).sort(sortFn);
+  const normal = players.filter(p=>!p.priority).sort(sortFn);
+
+  priorityLeaderboard.innerHTML="";
+  normalLeaderboard.innerHTML="";
+
+  priority.forEach((p,i)=>{
+    priorityLeaderboard.innerHTML += `
+      <div class="list-item">
+        <strong>#${i+1}</strong> ${p.name}
+        <span class="dot ${p.priority ? 'priority-dot' : 'normal-dot'}"></span>
+        (W:${p.wins} D:${p.draws} L:${p.losses})
+      </div>`;
+  });
+
+  normal.forEach((p,i)=>{
+    normalLeaderboard.innerHTML += `
+      <div class="list-item">
+        <strong>#${i+1}</strong> ${p.name}
+        <span class="dot ${p.priority ? 'priority-dot' : 'normal-dot'}"></span>
+        (W:${p.wins} D:${p.draws} L:${p.losses})
+      </div>`;
+  });
+}
+
+function toggleMode(){
+  isDisplay = !isDisplay;
+  operatorView.style.display = isDisplay ? "none" : "flex";
+  displayView.style.display = isDisplay ? "block" : "none";
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>
